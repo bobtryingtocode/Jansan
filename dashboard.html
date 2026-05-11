@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ModuLogix Ops Cockpit — Agents Building The Company</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --bg-elev: #11161f;
+    --bg-elev-2: #161c28;
+    --border: #1f2735;
+    --border-bright: #2a3548;
+    --text: #d8dde7;
+    --text-dim: #8590a6;
+    --text-faint: #545d6e;
+    --accent: #4fd1c5;
+    --accent-dim: #2f8a82;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --agent-a: #60a5fa;
+    --agent-b: #c084fc;
+    --agent-c: #fb923c;
+    --agent-d: #4fd1c5;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* ---------- HEADER ---------- */
+  header {
+    display: flex; align-items: center; gap: 24px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elev);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; letter-spacing: 0.5px;
+  }
+  .brand .logo {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), var(--agent-a));
+    display: flex; align-items: center; justify-content: center;
+    color: #0a0e14; font-weight: 900; font-size: 14px;
+  }
+  .brand .name { font-size: 14px; }
+  .brand .sub { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+
+  .clock {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 16px;
+    font-family: var(--mono);
+  }
+  .clock .label { color: var(--text-faint); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+  .clock .day { color: var(--accent); font-size: 15px; font-weight: 600; }
+  .clock .month { color: var(--text); font-size: 12px; }
+
+  .controls { display: flex; align-items: center; gap: 6px; }
+  .btn {
+    background: var(--bg-elev-2);
+    color: var(--text);
+    border: 1px solid var(--border-bright);
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: #1c2430; border-color: var(--accent-dim); }
+  .btn.primary {
+    background: var(--accent-dim); border-color: var(--accent); color: #0a0e14; font-weight: 600;
+  }
+  .btn.primary:hover { background: var(--accent); }
+  .speed {
+    display: flex; gap: 4px;
+    background: var(--bg-elev-2);
+    padding: 3px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .speed button {
+    background: transparent; color: var(--text-dim);
+    border: none; padding: 4px 10px; font-size: 11px; cursor: pointer;
+    border-radius: 3px; font-family: var(--mono);
+  }
+  .speed button.active { background: var(--accent-dim); color: #0a0e14; font-weight: 700; }
+
+  /* ---------- KPI STRIP ---------- */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .kpi {
+    background: var(--bg-elev);
+    padding: 10px 14px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .kpi .label {
+    color: var(--text-faint);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .kpi .value {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .kpi .delta {
+    font-size: 10px;
+    font-family: var(--mono);
+  }
+  .delta.up { color: var(--good); }
+  .delta.down { color: var(--bad); }
+  .delta.flat { color: var(--text-faint); }
+  .kpi.status-good .value { color: var(--good); }
+  .kpi.status-warn .value { color: var(--warn); }
+  .kpi.status-bad .value { color: var(--bad); }
+
+  /* ---------- MAIN GRID ---------- */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 320px 1fr 360px;
+    gap: 1px;
+    background: var(--border);
+  }
+  .col { background: var(--bg); display: flex; flex-direction: column; gap: 1px; }
+
+  .panel {
+    background: var(--bg-elev);
+    padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .panel-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-weight: 600;
+  }
+  .panel-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  /* ---------- AGENT PANELS ---------- */
+  .agent {
+    border-left: 3px solid var(--border);
+    padding-left: 11px;
+  }
+  .agent.A { border-left-color: var(--agent-a); }
+  .agent.B { border-left-color: var(--agent-b); }
+  .agent.C { border-left-color: var(--agent-c); }
+  .agent.D { border-left-color: var(--agent-d); }
+
+  .agent-head {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 4px;
+  }
+  .agent-badge {
+    width: 22px; height: 22px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: #0a0e14;
+    font-weight: 800;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+  .agent.A .agent-badge { background: var(--agent-a); }
+  .agent.B .agent-badge { background: var(--agent-b); }
+  .agent.C .agent-badge { background: var(--agent-c); }
+  .agent.D .agent-badge { background: var(--agent-d); }
+
+  .agent-name { font-weight: 600; font-size: 12px; }
+  .agent-role { font-size: 10px; color: var(--text-faint); margin-left: 4px; }
+
+  .agent-status {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+  .pulse {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--good);
+    box-shadow: 0 0 6px var(--good);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  .agent-last {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+    min-height: 30px;
+  }
+  .agent-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .agent-stats div {
+    display: flex; justify-content: space-between;
+    color: var(--text-dim);
+  }
+  .agent-stats span { color: var(--text); }
+
+  /* ---------- EVENT FEED ---------- */
+  .feed-wrap {
+    flex: 1;
+    display: flex; flex-direction: column;
+    min-height: 0;
+  }
+  .feed {
+    flex: 1;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    padding-right: 4px;
+    min-height: 200px;
+  }
+  .feed::-webkit-scrollbar { width: 6px; }
+  .feed::-webkit-scrollbar-track { background: var(--bg); }
+  .feed::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+
+  .event {
+    display: grid;
+    grid-template-columns: 70px 28px 1fr;
+    gap: 8px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border);
+    animation: slideIn 0.3s ease-out;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .event .ts { color: var(--text-faint); }
+  .event .src {
+    font-weight: 700;
+    text-align: center;
+    border-radius: 3px;
+    background: var(--bg-elev-2);
+  }
+  .event.A .src { color: var(--agent-a); }
+  .event.B .src { color: var(--agent-b); }
+  .event.C .src { color: var(--agent-c); }
+  .event.D .src { color: var(--agent-d); }
+  .event.SYS .src { color: var(--text-faint); }
+  .event.ALERT .src { color: var(--warn); }
+  .event .msg { color: var(--text); }
+  .event .msg .tag {
+    color: var(--text-faint);
+    font-size: 10px;
+    margin-right: 4px;
+  }
+  .event .msg b { color: var(--accent); font-weight: 600; }
+  .event.ALERT .msg { color: var(--warn); }
+  .event.WIN .msg { color: var(--good); font-weight: 600; }
+
+  /* ---------- PIPELINE ---------- */
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .pstage {
+    background: var(--bg-elev-2);
+    border-radius: 4px;
+    padding: 8px;
+    display: flex; flex-direction: column; align-items: center;
+    border: 1px solid var(--border);
+  }
+  .pstage .pn { font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--text); }
+  .pstage .pl { font-size: 9px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+
+  /* ---------- CORRIDOR MAP ---------- */
+  .map-wrap {
+    position: relative;
+    aspect-ratio: 1.4;
+    background: var(--bg-elev-2);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .map-svg { width: 100%; height: 100%; display: block; }
+  .city {
+    fill: var(--text-faint);
+    font-family: var(--mono);
+    font-size: 9px;
+  }
+  .city-dot {
+    fill: var(--text-faint);
+  }
+  .city-dot.HQ { fill: var(--accent); }
+  .lead-dot {
+    fill: var(--agent-c);
+    opacity: 0.65;
+    transition: r 0.3s ease-out, opacity 0.3s;
+  }
+  .customer-dot {
+    fill: var(--good);
+    filter: drop-shadow(0 0 4px rgba(74, 222, 128, 0.6));
+  }
+  .route-line {
+    stroke: var(--agent-d);
+    stroke-width: 1.2;
+    fill: none;
+    opacity: 0.4;
+    stroke-dasharray: 3 2;
+  }
+
+  /* ---------- APPROVALS ---------- */
+  .approvals {
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .approval {
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--warn);
+    border-radius: 3px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+  .approval .a-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px;
+  }
+  .approval .a-from {
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text-faint);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .approval .a-actions { display: flex; gap: 4px; }
+  .approval .a-actions button {
+    border: none; background: var(--bg-elev);
+    color: var(--text-dim);
+    padding: 2px 8px; font-size: 10px; border-radius: 3px;
+    cursor: pointer; font-family: inherit;
+  }
+  .approval .a-actions .ok { background: var(--accent-dim); color: #0a0e14; font-weight: 600; }
+  .approval .a-actions .no:hover { color: var(--bad); }
+  .approval .a-body { color: var(--text); }
+  .approval-empty {
+    color: var(--text-faint);
+    font-size: 11px;
+    font-style: italic;
+    text-align: center;
+    padding: 16px;
+  }
+
+  /* ---------- FOOTER ---------- */
+  footer {
+    padding: 8px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg-elev);
+    font-size: 11px;
+    color: var(--text-faint);
+    display: flex; gap: 24px; align-items: center;
+  }
+  footer .stat {
+    font-family: var(--mono);
+  }
+  footer .stat b { color: var(--text); font-weight: 600; }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* ---------- MODAL ---------- */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--bg-elev);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    max-width: 560px; width: 90%;
+    padding: 20px;
+    max-height: 80vh; overflow-y: auto;
+  }
+  .modal h3 { margin: 0 0 12px; font-size: 14px; }
+  .modal pre {
+    background: var(--bg);
+    padding: 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    border: 1px solid var(--border);
+  }
+  .modal .close {
+    float: right;
+    background: transparent; border: none; color: var(--text-dim);
+    cursor: pointer; font-size: 18px; padding: 0;
+  }
+
+  @media (max-width: 1100px) {
+    .main { grid-template-columns: 1fr; }
+    .kpi-strip { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <div class="name">ModuLogix Ops Cockpit</div>
+        <div class="sub">REVVY LLC · Londonderry, NH · Agents A·B·C·D online</div>
+      </div>
+    </div>
+    <div class="clock">
+      <div>
+        <div class="label">Sim Day</div>
+        <div class="day" id="simDay">001</div>
+      </div>
+      <div>
+        <div class="label">Calendar</div>
+        <div class="month" id="simDate">—</div>
+      </div>
+      <div class="speed">
+        <button data-speed="0">⏸</button>
+        <button data-speed="1" class="active">1×</button>
+        <button data-speed="3">3×</button>
+        <button data-speed="10">10×</button>
+      </div>
+      <div class="controls">
+        <button class="btn" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="kpi-strip" id="kpiStrip">
+    <div class="kpi" data-id="cash">
+      <div class="label">Cash on Hand</div>
+      <div class="value" id="kpiCash">$200,000</div>
+      <div class="delta flat" id="kpiCashDelta">—</div>
+    </div>
+    <div class="kpi" data-id="mrr">
+      <div class="label">MRR</div>
+      <div class="value" id="kpiMrr">$0</div>
+      <div class="delta flat" id="kpiMrrDelta">target $39.6K</div>
+    </div>
+    <div class="kpi" data-id="dscr">
+      <div class="label">DSCR (fwd 12mo)</div>
+      <div class="value" id="kpiDscr">—</div>
+      <div class="delta flat">red line 1.25×</div>
+    </div>
+    <div class="kpi" data-id="gm">
+      <div class="label">Gross Margin</div>
+      <div class="value" id="kpiGm">42.0%</div>
+      <div class="delta flat">target ≥ 42.0%</div>
+    </div>
+    <div class="kpi" data-id="conc">
+      <div class="label">Top-Cust Conc.</div>
+      <div class="value" id="kpiConc">0%</div>
+      <div class="delta flat">cap 18% TTM</div>
+    </div>
+    <div class="kpi" data-id="custs">
+      <div class="label">Live Customers</div>
+      <div class="value" id="kpiCusts">0</div>
+      <div class="delta flat" id="kpiCustsDelta">pipeline 0</div>
+    </div>
+    <div class="kpi" data-id="routes">
+      <div class="label">Routes Today</div>
+      <div class="value" id="kpiRoutes">0</div>
+      <div class="delta flat" id="kpiRoutesDelta">0 stops</div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- LEFT COLUMN: agents + corridor -->
+    <div class="col">
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>The Four Operators</div>
+
+        <div class="agent A" data-agent="A">
+          <div class="agent-head">
+            <div class="agent-badge">A</div>
+            <div>
+              <div class="agent-name">Back Office<span class="agent-role">· AR/AP · SBA · NH BPT/BET</span></div>
+            </div>
+            <div class="agent-status"><span class="pulse"></span><span id="aA-st">idle</span></div>
+          </div>
+          <div class="agent-last" id="aA-last">Standing by — Monday Brief due in <span id="aA-monday">—</span>.</div>
+          <div class="agent-stats">
+            <div>AR aged 30+ <span id="aA-ar">$0</span></div>
+            <div>AP due 7d <span id="aA-ap">$0</span></div>
+            <div>Cash runway <span id="aA-runway">∞</span></div>
+            <div>Concentration <span id="aA-conc">0%</span></div>
+          </div>
+        </div>
+
+        <div class="agent B" data-agent="B">
+          <div class="agent-head">
+            <div class="agent-badge">B</div>
+            <div>
+              <div class="agent-name">Sourcing & Supplier<span class="agent-role">· Essendant + SPR · 42% GM</span></div>
+            </div>
+            <div class="agent-status"><span class="pulse"></span><span id="aB-st">idle</span></div>
+          </div>
+          <div class="agent-last" id="aB-last">Monitoring landed cost on top-50 velocity SKUs.</div>
+          <div class="agent-stats">
+            <div>SKUs tracked <span id="aB-skus">1,200</span></div>
+            <div>Feed uptime <span id="aB-uptime">99.4%</span></div>
+            <div>Cost alerts <span id="aB-alerts">0</span></div>
+            <div>Rebate tier <span id="aB-rebate">$0 / $25K</span></div>
+          </div>
+        </div>
+
+        <div class="agent C" data-agent="C">
+          <div class="agent-head">
+            <div class="agent-badge">C</div>
+            <div>
+              <div class="agent-name">Prospecting<span class="agent-role">· Manchester + Nashua mills</span></div>
+            </div>
+            <div class="agent-status"><span class="pulse"></span><span id="aC-st">building list</span></div>
+          </div>
+          <div class="agent-last" id="aC-last">Phase 1 beachhead: mill redevelopment multifamily.</div>
+          <div class="agent-stats">
+            <div>Leads added <span id="aC-leads">0</span></div>
+            <div>Touches sent <span id="aC-touches">0</span></div>
+            <div>Replies <span id="aC-replies">0</span></div>
+            <div>Meetings <span id="aC-meets">0</span></div>
+          </div>
+        </div>
+
+        <div class="agent D" data-agent="D">
+          <div class="agent-head">
+            <div class="agent-badge">D</div>
+            <div>
+              <div class="agent-name">Shopify B2B Ops<span class="agent-role">· QR re-order · Route4Me</span></div>
+            </div>
+            <div class="agent-status"><span class="pulse"></span><span id="aD-st">storefront live</span></div>
+          </div>
+          <div class="agent-last" id="aD-last">Storefront gated · Tier pricing locked · Net-30 underwritten.</div>
+          <div class="agent-stats">
+            <div>Orders MTD <span id="aD-orders">0</span></div>
+            <div>QR scans <span id="aD-qr">0</span></div>
+            <div>Net-30 rate <span id="aD-net30">—</span></div>
+            <div>Middleware <span id="aD-mw">healthy</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>50-Mile Corridor</div>
+        <div class="map-wrap">
+          <svg class="map-svg" viewBox="0 0 400 280" preserveAspectRatio="xMidYMid meet" id="mapSvg">
+            <!-- Roads / corridor lines -->
+            <line x1="200" y1="60" x2="190" y2="130" stroke="#1f2735" stroke-width="2" />
+            <line x1="190" y1="130" x2="170" y2="180" stroke="#1f2735" stroke-width="2" />
+            <line x1="170" y1="180" x2="120" y2="220" stroke="#1f2735" stroke-width="2" />
+            <line x1="170" y1="180" x2="240" y2="220" stroke="#1f2735" stroke-width="2" />
+            <line x1="190" y1="130" x2="260" y2="155" stroke="#1f2735" stroke-width="2" />
+            <line x1="190" y1="130" x2="120" y2="160" stroke="#1f2735" stroke-width="2" />
+
+            <!-- Cities -->
+            <g id="mapCities">
+              <circle class="city-dot" cx="200" cy="60" r="3"/>
+              <text class="city" x="206" y="63">Concord NH</text>
+
+              <circle class="city-dot HQ" cx="190" cy="130" r="5"/>
+              <text class="city" x="196" y="125" fill="#4fd1c5" font-weight="700">⌂ Londonderry HQ</text>
+
+              <circle class="city-dot" cx="120" cy="160" r="3"/>
+              <text class="city" x="60" y="163">Nashua NH</text>
+
+              <circle class="city-dot" cx="260" cy="155" r="3"/>
+              <text class="city" x="266" y="158">Manchester NH</text>
+
+              <circle class="city-dot" cx="170" cy="180" r="3"/>
+              <text class="city" x="176" y="195">Salem NH</text>
+
+              <circle class="city-dot" cx="120" cy="220" r="3"/>
+              <text class="city" x="60" y="223">Lowell MA</text>
+
+              <circle class="city-dot" cx="240" cy="220" r="3"/>
+              <text class="city" x="246" y="223">Andover MA</text>
+            </g>
+
+            <g id="mapLeads"></g>
+            <g id="mapCustomers"></g>
+            <g id="mapRoutes"></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE COLUMN: feed + pipeline -->
+    <div class="col">
+      <div class="panel feed-wrap" style="flex:1;">
+        <div class="panel-title"><span class="dot"></span>Live Event Stream</div>
+        <div class="feed" id="feed"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>Pipeline (Phase 1: Mill Multifamily)</div>
+        <div class="pipeline">
+          <div class="pstage"><div class="pn" id="pp1">0</div><div class="pl">Identified</div></div>
+          <div class="pstage"><div class="pn" id="pp2">0</div><div class="pl">Engaged</div></div>
+          <div class="pstage"><div class="pn" id="pp3">0</div><div class="pl">Meeting</div></div>
+          <div class="pstage"><div class="pn" id="pp4">0</div><div class="pl">Proposal</div></div>
+          <div class="pstage"><div class="pn" id="pp5">0</div><div class="pl">Won</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: approvals + briefs -->
+    <div class="col">
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>Approval Queue (Principal)</div>
+        <div class="approvals" id="approvals">
+          <div class="approval-empty" id="apprEmpty">Queue clear — agents drafting only.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>Latest Monday Brief</div>
+        <div id="briefBox" style="font-family: var(--mono); font-size:11px; color: var(--text-dim); line-height:1.7; min-height: 140px;">
+          <em>No brief yet — first Monday Brief drops on Sim Day 7.</em>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="dot"></span>Regulatory Calendar (Agent A)</div>
+        <div id="calBox" style="font-size:11px; font-family: var(--mono); color: var(--text-dim); line-height:1.7;"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <div class="stat"><span>Sim engine</span> <b id="footerStatus">running</b></div>
+    <div class="stat"><span>Events</span> <b id="footerEvents">0</b></div>
+    <div class="stat"><span>Approved</span> <b id="footerApproved">0</b></div>
+    <div class="stat"><span>Denied</span> <b id="footerDenied">0</b></div>
+    <div class="stat" style="margin-left:auto;">Strategic pillars: NH arbitrage · weight/volume moat · anti-legacy tech · Trojan-Horse lock-in</div>
+  </footer>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modal">
+    <button class="close" id="modalClose">×</button>
+    <h3 id="modalTitle">—</h3>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// MODULOGIX OPS COCKPIT — SIMULATION ENGINE
+// ============================================================
+
+const STATE = {
+  day: 0,
+  speed: 1,        // sim-days per tick when running
+  tickMs: 1500,    // ms per tick
+  running: true,
+  cash: 200000,
+  monthlyDebt: 24790 / 12,
+  mrr: 0,
+  gm: 42.0,
+  customers: [],   // {id, name, city, mrr, dayWon, concentration}
+  leads: [],       // {id, name, city, x, y, stage, lastTouch}
+  pipeline: {p1:0, p2:0, p3:0, p4:0, p5:0},
+  agentC: { leads:0, touches:0, replies:0, meets:0 },
+  agentD: { orders:0, qr:0, net30:0, net30Total:0, mw:'healthy' },
+  agentB: { skus:1200, uptime:99.4, alerts:0, rebate:0 },
+  agentA: { ar:0, ap:0, concentration:0, runway:'∞' },
+  events: [],
+  approvals: [],
+  history: { cash: [200000], mrr: [0] },
+  brief: null,
+  approved: 0,
+  denied: 0,
+};
+
+const MILL_PROPERTIES = [
+  { name: "Pacific Mills Lofts", city: "Lawrence MA", x: 260, y: 230, units: 184 },
+  { name: "Lofts at Mill West",  city: "Manchester NH", x: 265, y: 152, units: 162 },
+  { name: "Jefferson Mill Apts", city: "Manchester NH", x: 270, y: 160, units: 224 },
+  { name: "Boott Cotton Lofts",  city: "Lowell MA", x: 115, y: 218, units: 154 },
+  { name: "Stark Mill Lofts",    city: "Manchester NH", x: 258, y: 148, units: 128 },
+  { name: "Cocheco Falls",       city: "Dover NH", x: 320, y: 95, units: 142 },
+  { name: "Lofts at Salmon Falls",city:"Rollinsford NH", x: 330, y: 80, units: 110 },
+  { name: "Massmills Tower",     city: "Lowell MA", x: 125, y: 215, units: 198 },
+  { name: "Picker Building",     city: "Lowell MA", x: 130, y: 222, units: 96 },
+  { name: "Nashua Millyard",     city: "Nashua NH", x: 125, y: 158, units: 176 },
+  { name: "Crown Hill Mills",    city: "Nashua NH", x: 118, y: 162, units: 134 },
+  { name: "Mill 9 Lofts",        city: "Manchester NH", x: 262, y: 158, units: 108 },
+  { name: "Hampshire Mill",      city: "Nashua NH", x: 122, y: 164, units: 142 },
+  { name: "Manchester Yarn Mill",city: "Manchester NH", x: 255, y: 162, units: 156 },
+  { name: "Amoskeag North",      city: "Manchester NH", x: 268, y: 150, units: 212 },
+  { name: "Lawrence Loft Co.",   city: "Lawrence MA", x: 258, y: 232, units: 168 },
+];
+
+const PROP_MGRS = ["Aimco", "Brady Sullivan", "Princeton Properties", "WinnResidential", "Chinburg Properties", "The Procopio Companies", "Cathartes", "Brickman"];
+const FIRST_NAMES = ["Erin","Mike","Sara","Dan","Liz","Tom","Priya","Jordan","Megan","Kevin","Alyssa","Brian","Carla","Nate"];
+const LAST_NAMES  = ["Sullivan","Donovan","Patel","McGinnis","Tessier","Bouchard","Whelan","Iannone","Roy","Carr","Boucher","Levesque"];
+
+function rand(a,b){ return a + Math.random()*(b-a); }
+function randInt(a,b){ return Math.floor(rand(a,b+1)); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function pickN(arr,n){ const c=[...arr]; const r=[]; while(c.length && r.length<n){ r.push(c.splice(Math.floor(Math.random()*c.length),1)[0]); } return r; }
+function fmt$(n){ return "$" + Math.round(n).toLocaleString(); }
+function pad(n,w){ return String(n).padStart(w,'0'); }
+
+const START_DATE = new Date(2026, 0, 5); // Mon Jan 5, 2026
+
+function simDate(){
+  const d = new Date(START_DATE);
+  d.setDate(d.getDate() + STATE.day);
+  return d;
+}
+function simDateStr(){
+  const d = simDate();
+  return d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
+}
+function simTimeStr(){
+  const hh = pad(8 + (STATE.events.length % 9), 2);
+  const mm = pad((STATE.events.length * 7) % 60, 2);
+  return hh+":"+mm;
+}
+
+// ----- Event logging -----
+function logEvent(src, msg, type){
+  const ts = `D${pad(STATE.day,3)} ${simTimeStr()}`;
+  const evt = { ts, src, msg, type: type || src };
+  STATE.events.unshift(evt);
+  if (STATE.events.length > 200) STATE.events.length = 200;
+  renderFeed();
+  document.getElementById('footerEvents').textContent = STATE.events.length;
+}
+
+function renderFeed(){
+  const feed = document.getElementById('feed');
+  feed.innerHTML = STATE.events.slice(0, 80).map(e => `
+    <div class="event ${e.type}">
+      <div class="ts">${e.ts}</div>
+      <div class="src">${e.src}</div>
+      <div class="msg">${e.msg}</div>
+    </div>
+  `).join('');
+}
+
+// ----- Approval queue -----
+function queueApproval(from, body, onApprove){
+  const id = "ap" + Date.now() + Math.random().toString(36).slice(2,6);
+  STATE.approvals.push({ id, from, body, onApprove });
+  renderApprovals();
+}
+
+function renderApprovals(){
+  const root = document.getElementById('approvals');
+  const empty = document.getElementById('apprEmpty');
+  if (STATE.approvals.length === 0) {
+    root.innerHTML = '<div class="approval-empty">Queue clear — agents drafting only.</div>';
+    return;
+  }
+  root.innerHTML = STATE.approvals.map(a => `
+    <div class="approval" data-id="${a.id}">
+      <div class="a-head">
+        <div class="a-from">${a.from}</div>
+        <div class="a-actions">
+          <button class="ok" data-act="ok" data-id="${a.id}">Approve</button>
+          <button class="no" data-act="no" data-id="${a.id}">Deny</button>
+        </div>
+      </div>
+      <div class="a-body">${a.body}</div>
+    </div>
+  `).join('');
+  root.querySelectorAll('button[data-act]').forEach(b => {
+    b.addEventListener('click', () => {
+      const id = b.dataset.id;
+      const act = b.dataset.act;
+      const idx = STATE.approvals.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const a = STATE.approvals[idx];
+      STATE.approvals.splice(idx, 1);
+      if (act === 'ok') {
+        STATE.approved++;
+        logEvent('SYS', `Principal approved: <b>${a.from}</b>`, 'SYS');
+        if (a.onApprove) a.onApprove();
+      } else {
+        STATE.denied++;
+        logEvent('SYS', `Principal denied: ${a.from}`, 'SYS');
+      }
+      document.getElementById('footerApproved').textContent = STATE.approved;
+      document.getElementById('footerDenied').textContent = STATE.denied;
+      renderApprovals();
+    });
+  });
+}
+
+// ----- KPI render -----
+function renderKpis(){
+  document.getElementById('simDay').textContent = pad(STATE.day,3);
+  document.getElementById('simDate').textContent = simDateStr();
+
+  // Cash
+  const prev = STATE.history.cash[STATE.history.cash.length-2] ?? STATE.cash;
+  const dC = STATE.cash - prev;
+  document.getElementById('kpiCash').textContent = fmt$(STATE.cash);
+  const cd = document.getElementById('kpiCashDelta');
+  cd.textContent = (dC >= 0 ? '▲ ' : '▼ ') + fmt$(Math.abs(dC)) + ' / day';
+  cd.className = 'delta ' + (dC > 0 ? 'up' : dC < 0 ? 'down' : 'flat');
+
+  // MRR
+  document.getElementById('kpiMrr').textContent = fmt$(STATE.mrr);
+  const target = 39600;
+  const pct = STATE.mrr > 0 ? Math.round(100 * STATE.mrr / target) : 0;
+  document.getElementById('kpiMrrDelta').textContent = `${pct}% of $39.6K Y1 monthly target`;
+
+  // DSCR (rolling) = (MRR * 12 * margin% - opex) / debt service. Simplified: NOI proxy.
+  const annualGM = STATE.mrr * 12 * (STATE.gm/100);
+  const opex = 14000 * 12; // rough monthly opex assumption
+  const noi = annualGM - opex;
+  const dscr = STATE.mrr > 0 ? noi / 24790 : null;
+  const kdscr = document.getElementById('kpiDscr');
+  if (dscr == null) {
+    kdscr.textContent = '—';
+    kdscr.parentElement.className = 'kpi';
+  } else {
+    kdscr.textContent = dscr.toFixed(2) + '×';
+    let cls = 'kpi status-good';
+    if (dscr < 1.25) cls = 'kpi status-bad';
+    else if (dscr < 1.4) cls = 'kpi status-warn';
+    kdscr.parentElement.className = cls;
+  }
+
+  // GM
+  const kgm = document.getElementById('kpiGm');
+  kgm.textContent = STATE.gm.toFixed(1) + '%';
+  let gmcls = 'kpi';
+  if (STATE.gm < 41.0) gmcls = 'kpi status-bad';
+  else if (STATE.gm < 41.5) gmcls = 'kpi status-warn';
+  else gmcls = 'kpi status-good';
+  kgm.parentElement.className = gmcls;
+
+  // Concentration
+  const conc = topConcentration();
+  STATE.agentA.concentration = conc;
+  const kc = document.getElementById('kpiConc');
+  kc.textContent = (conc*100).toFixed(1) + '%';
+  let ccls = 'kpi';
+  if (conc > 0.18) ccls = 'kpi status-bad';
+  else if (conc > 0.15) ccls = 'kpi status-warn';
+  else ccls = STATE.mrr > 0 ? 'kpi status-good' : 'kpi';
+  kc.parentElement.className = ccls;
+
+  // Customers
+  document.getElementById('kpiCusts').textContent = STATE.customers.length;
+  document.getElementById('kpiCustsDelta').textContent = `pipeline ${STATE.pipeline.p1 + STATE.pipeline.p2 + STATE.pipeline.p3 + STATE.pipeline.p4}`;
+
+  // Routes
+  const stops = STATE.customers.length;
+  const routes = Math.max(0, Math.ceil(stops / 8));
+  document.getElementById('kpiRoutes').textContent = routes;
+  document.getElementById('kpiRoutesDelta').textContent = `${stops} stops`;
+
+  // Pipeline
+  document.getElementById('pp1').textContent = STATE.pipeline.p1;
+  document.getElementById('pp2').textContent = STATE.pipeline.p2;
+  document.getElementById('pp3').textContent = STATE.pipeline.p3;
+  document.getElementById('pp4').textContent = STATE.pipeline.p4;
+  document.getElementById('pp5').textContent = STATE.pipeline.p5;
+
+  // Agent stats
+  document.getElementById('aA-ar').textContent = fmt$(STATE.agentA.ar);
+  document.getElementById('aA-ap').textContent = fmt$(STATE.agentA.ap);
+  document.getElementById('aA-runway').textContent = runwayMonths();
+  document.getElementById('aA-conc').textContent = (STATE.agentA.concentration*100).toFixed(1) + '%';
+  document.getElementById('aA-monday').textContent = nextMondayIn();
+
+  document.getElementById('aB-skus').textContent = STATE.agentB.skus.toLocaleString();
+  document.getElementById('aB-uptime').textContent = STATE.agentB.uptime.toFixed(1) + '%';
+  document.getElementById('aB-alerts').textContent = STATE.agentB.alerts;
+  document.getElementById('aB-rebate').textContent = `${fmt$(STATE.agentB.rebate)} / $25K`;
+
+  document.getElementById('aC-leads').textContent = STATE.agentC.leads;
+  document.getElementById('aC-touches').textContent = STATE.agentC.touches;
+  document.getElementById('aC-replies').textContent = STATE.agentC.replies;
+  document.getElementById('aC-meets').textContent = STATE.agentC.meets;
+
+  document.getElementById('aD-orders').textContent = STATE.agentD.orders;
+  document.getElementById('aD-qr').textContent = STATE.agentD.qr;
+  const n30 = STATE.agentD.net30Total > 0 ? Math.round(100 * STATE.agentD.net30 / STATE.agentD.net30Total) + '%' : '—';
+  document.getElementById('aD-net30').textContent = n30;
+  document.getElementById('aD-mw').textContent = STATE.agentD.mw;
+}
+
+function runwayMonths(){
+  // burn = monthly debt + rough opex - mrr * margin
+  const burn = STATE.monthlyDebt + 14000 - STATE.mrr * (STATE.gm/100);
+  if (burn <= 0) return '∞';
+  return (STATE.cash / burn).toFixed(1) + ' mo';
+}
+
+function topConcentration(){
+  if (STATE.customers.length === 0) return 0;
+  const top = Math.max(...STATE.customers.map(c => c.mrr));
+  return top / STATE.mrr;
+}
+
+function nextMondayIn(){
+  const cur = simDate();
+  let dow = cur.getDay(); // 0=Sun, 1=Mon
+  let d = (1 - dow + 7) % 7;
+  if (d === 0) d = 7;
+  return d + 'd';
+}
+
+// ----- Map render -----
+function renderMap(){
+  const leads = document.getElementById('mapLeads');
+  leads.innerHTML = STATE.leads.filter(l => l.stage < 5).map(l => `
+    <circle class="lead-dot" cx="${l.x}" cy="${l.y}" r="${2 + l.stage * 0.5}" />
+  `).join('');
+  const custs = document.getElementById('mapCustomers');
+  custs.innerHTML = STATE.customers.map(c => `
+    <circle class="customer-dot" cx="${c.x}" cy="${c.y}" r="4" />
+  `).join('');
+  // route lines from HQ to each customer
+  const routes = document.getElementById('mapRoutes');
+  routes.innerHTML = STATE.customers.map(c => `
+    <line class="route-line" x1="190" y1="130" x2="${c.x}" y2="${c.y}" />
+  `).join('');
+}
+
+// ----- Regulatory calendar -----
+function renderCalendar(){
+  const cur = simDate();
+  const items = [
+    { d: new Date(2026, 3, 1),  label: "NH Annual Report (LLC)" },
+    { d: new Date(2026, 3, 15), label: "Federal Sched C with personal return" },
+    { d: new Date(2026, 5, 15), label: "NH BPT/BET Q2 estimate" },
+    { d: new Date(2026, 8, 15), label: "NH BPT/BET Q3 estimate" },
+    { d: new Date(2026,10, 1),  label: "Commercial Auto renewal (60d notice)" },
+    { d: new Date(2026,11,15),  label: "NH BPT/BET Q4 estimate" },
+    { d: new Date(2027, 0,15),  label: "SBA 7(a) annual financials to lender" },
+  ];
+  const upcoming = items
+    .map(i => ({...i, days: Math.floor((i.d - cur) / 86400000) }))
+    .filter(i => i.days >= 0 && i.days <= 120)
+    .slice(0, 5);
+
+  const box = document.getElementById('calBox');
+  if (upcoming.length === 0) {
+    box.innerHTML = '<em>No filings inside 120-day window.</em>';
+    return;
+  }
+  box.innerHTML = upcoming.map(i => {
+    const flag = i.days <= 30 ? '⚠' : '·';
+    const col = i.days <= 30 ? 'color: var(--warn);' : '';
+    return `<div style="${col}">${flag} T-${pad(i.days,3)}d · ${i.label}</div>`;
+  }).join('');
+}
+
+// ============================================================
+// SIM TICK — what each agent does on each sim-day
+// ============================================================
+
+function tick(){
+  if (!STATE.running) return;
+  for (let i = 0; i < STATE.speed; i++) advanceOneDay();
+  renderKpis();
+  renderMap();
+  renderCalendar();
+}
+
+function advanceOneDay(){
+  STATE.day++;
+
+  // ---- Daily cash mechanics ----
+  // Debt service hits day 1 of each month, opex spread over 30d
+  STATE.cash -= 14000 / 30; // opex daily
+  if (simDate().getDate() === 1 && STATE.day > 1) {
+    STATE.cash -= STATE.monthlyDebt;
+    logEvent('A', `SBA 7(a) debt service paid <b>$${Math.round(STATE.monthlyDebt).toLocaleString()}</b> · DSCR confirmed`, 'A');
+  }
+  // Customer cash: each won customer pays mrr/30 per day (AR-finance, paid day 1)
+  STATE.customers.forEach(c => { STATE.cash += c.mrr / 30; });
+
+  STATE.history.cash.push(STATE.cash);
+  STATE.history.mrr.push(STATE.mrr);
+
+  // ---- Agent C: prospecting + outbound ----
+  agentCTick();
+
+  // ---- Agent D: orders + QR + middleware ----
+  agentDTick();
+
+  // ---- Agent B: cost feed + scorecards ----
+  agentBTick();
+
+  // ---- Agent A: AR/AP/dunning/Monday Brief ----
+  agentATick();
+}
+
+// ---------- AGENT C ----------
+function agentCTick(){
+  const d = simDate();
+  const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+  if (isWeekend) {
+    setStatus('C', 'list research');
+    return;
+  }
+  setStatus('C', 'working');
+
+  // New leads
+  if (STATE.day <= 90) {
+    const newLeads = randInt(1, 3);
+    for (let i = 0; i < newLeads && STATE.leads.length < MILL_PROPERTIES.length; i++) {
+      addNewLead();
+    }
+  }
+
+  // First touch + cadence
+  STATE.leads.forEach(l => {
+    if (l.stage >= 5) return;
+    const sinceTouch = STATE.day - (l.lastTouch ?? -999);
+    if (l.stage === 0 && sinceTouch >= 1) {
+      // T+0 cold
+      l.stage = 1;
+      l.lastTouch = STATE.day;
+      STATE.agentC.touches++;
+      STATE.pipeline.p1--;
+      STATE.pipeline.p2++;
+      logEvent('C', `Cold email drafted → <b>${l.name}</b> (${l.mgr}) · ${l.units} units`, 'C');
+      // queue approval for the first 5 cold emails
+      if (STATE.approved < 5) {
+        queueApproval(`C · cold email to ${l.name}`, `Subject: Quick note on ${l.city} mill consumables<br/>To: ${l.contact}<br/>Body: Saw ${l.name} just hit ${l.units} units with the new amenity floor. We supply ${l.city}-area mill multifamily on a friction-free QR re-order plus zero-cost dispenser deployment — same-day delivery from Londonderry. Open to 15 minutes Thursday?`);
+      }
+    } else if (l.stage === 1 && sinceTouch >= 4) {
+      // T+4 follow-up
+      l.lastTouch = STATE.day;
+      STATE.agentC.touches++;
+      if (Math.random() < 0.22) {
+        // reply
+        STATE.agentC.replies++;
+        l.stage = 2;
+        STATE.pipeline.p2--;
+        STATE.pipeline.p3++;
+        logEvent('C', `Reply received from <b>${l.name}</b> — meeting requested`, 'C');
+        STATE.agentC.meets++;
+      } else {
+        logEvent('C', `T+4 follow-up sent · ${l.name}`, 'C');
+      }
+    } else if (l.stage === 2 && sinceTouch >= 3) {
+      // meeting → proposal
+      if (Math.random() < 0.55) {
+        l.stage = 3;
+        l.lastTouch = STATE.day;
+        STATE.pipeline.p3--;
+        STATE.pipeline.p4++;
+        logEvent('C', `Discovery call complete · ${l.name} · proposal drafted by D`, 'C');
+      } else {
+        l.lastTouch = STATE.day;
+      }
+    } else if (l.stage === 3 && sinceTouch >= 4) {
+      // proposal → won
+      if (Math.random() < 0.45) {
+        winLead(l);
+      } else if (Math.random() < 0.2) {
+        // lost
+        l.stage = 5;
+        STATE.pipeline.p4--;
+        logEvent('C', `Lost: ${l.name} stayed with incumbent (Cintas).`, 'C');
+      } else {
+        l.lastTouch = STATE.day;
+      }
+    }
+  });
+
+  const open = STATE.leads.filter(l => l.stage > 0 && l.stage < 4).length;
+  setLast('C', `${STATE.pipeline.p1} fresh · ${open} active · ${STATE.pipeline.p5} closed.`);
+}
+
+function addNewLead(){
+  const remaining = MILL_PROPERTIES.filter(p => !STATE.leads.find(l => l.name === p.name));
+  if (remaining.length === 0) return;
+  const p = pick(remaining);
+  const mgr = pick(PROP_MGRS);
+  const contact = `${pick(FIRST_NAMES).toLowerCase()}.${pick(LAST_NAMES).toLowerCase()}@${mgr.split(' ')[0].toLowerCase()}.com`;
+  const lead = {
+    id: STATE.leads.length + 1,
+    name: p.name, city: p.city,
+    x: p.x + rand(-3,3), y: p.y + rand(-3,3),
+    units: p.units, mgr, contact,
+    stage: 0, lastTouch: null,
+  };
+  STATE.leads.push(lead);
+  STATE.agentC.leads++;
+  STATE.pipeline.p1++;
+  logEvent('C', `Lead identified: <b>${p.name}</b> · ${p.units} units · ${p.city}`, 'C');
+}
+
+function winLead(l){
+  l.stage = 5;
+  STATE.pipeline.p4--;
+  STATE.pipeline.p5++;
+  // Compute monthly basket size from units
+  const basket = Math.round(800 + l.units * rand(9, 14));
+  const cust = {
+    id: 'C' + (STATE.customers.length + 1),
+    name: l.name, city: l.city,
+    x: l.x, y: l.y,
+    mrr: basket,
+    dayWon: STATE.day,
+  };
+  STATE.customers.push(cust);
+  STATE.mrr += basket;
+  logEvent('C', `<b>WON</b>: ${l.name} signed · $${basket.toLocaleString()}/mo basket → handoff to D`, 'WIN');
+  // D provisioning approval
+  queueApproval(`D · provision ${l.name}`, `Shopify Company created · Tier ${basket > 2500 ? 1 : basket > 1500 ? 2 : 3} pricing assigned · Approved SKU list (28 items) built · 4 QR decals queued for printing · Net-30 underwritten via Resolve.`,
+    () => {
+      logEvent('D', `Provisioned <b>${l.name}</b> · tier locked · QR decals shipped`, 'D');
+    });
+
+  // Concentration check
+  const conc = cust.mrr / STATE.mrr;
+  if (conc > 0.18) {
+    logEvent('ALERT', `Customer concentration breach: ${l.name} at ${(conc*100).toFixed(1)}% TTM — escalating to principal`, 'ALERT');
+    queueApproval(`A · concentration breach`, `${l.name} now ${(conc*100).toFixed(1)}% of TTM revenue. Hard cap is 18%. Recommend: pause upsell, accelerate new-logo acquisition in Nashua.`);
+  } else if (conc > 0.15) {
+    logEvent('A', `Concentration warning: ${l.name} at ${(conc*100).toFixed(1)}% TTM`, 'A');
+  }
+}
+
+// ---------- AGENT D ----------
+function agentDTick(){
+  const d = simDate();
+  const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+  setStatus('D', STATE.customers.length > 0 ? (isWeekend ? 'monitoring' : 'routing') : 'storefront live');
+
+  if (STATE.customers.length === 0) return;
+
+  // QR scans + orders
+  STATE.customers.forEach(c => {
+    if (isWeekend) return;
+    if (Math.random() < 0.6) {
+      STATE.agentD.qr++;
+      STATE.agentD.orders++;
+      STATE.agentD.net30Total++;
+      if (Math.random() < 0.78) STATE.agentD.net30++;
+      if (Math.random() < 0.04) {
+        logEvent('D', `QR scan · ${c.name} · standing-order cart pre-loaded · 1-tap confirmed`, 'D');
+      }
+    }
+  });
+
+  // Daily route handoff
+  if (!isWeekend && STATE.customers.length > 0) {
+    const stops = STATE.customers.filter(() => Math.random() < 0.55).length;
+    if (stops > 0 && STATE.day % 2 === 0) {
+      logEvent('D', `Route4Me optimized run for tomorrow: <b>${stops} stops</b> · 1 driver · corridor-dense`, 'D');
+    }
+  }
+
+  // Middleware health
+  if (Math.random() < 0.015) {
+    STATE.agentD.mw = 'sync fail';
+    logEvent('ALERT', `Inventory middleware: 1 cycle failed (Essendant feed timeout). Auto-retry in 30 min.`, 'ALERT');
+    setTimeout(() => { STATE.agentD.mw = 'healthy'; }, 4000);
+  }
+
+  setLast('D', `${STATE.agentD.orders} orders MTD · ${STATE.customers.length} live · ${STATE.agentD.mw}.`);
+}
+
+// ---------- AGENT B ----------
+function agentBTick(){
+  const d = simDate();
+  setStatus('B', 'monitoring');
+
+  // Cost creep events
+  if (Math.random() < 0.05) {
+    const sku = pick(['Trash liner 55gal', 'Bath tissue 2-ply', 'Foam hand soap 1.2L', 'Center-pull towel', 'Disinfectant 2L conc.']);
+    const pct = (rand(2, 6.5)).toFixed(1);
+    STATE.agentB.alerts++;
+    logEvent('B', `Cost creep alert: <b>${sku}</b> up ${pct}% from Essendant · drafting price-adjust note to D`, 'B');
+    if (Number(pct) > 4) {
+      queueApproval(`B → D · price adjust on ${sku}`, `Landed cost on ${sku} rose ${pct}% week-over-week. To hold 42% GM, pass-through is +${(Number(pct)*1.1).toFixed(1)}% at Tier 2/3, +${(Number(pct)*0.7).toFixed(1)}% at Tier 1. Alternate SKU at SPR is currently +${rand(0,3).toFixed(1)}% cheaper landed — recommend SKU swap.`);
+    }
+    // adjust gm slightly
+    STATE.gm = Math.max(40.5, STATE.gm - rand(0.05, 0.15));
+  } else if (Math.random() < 0.1 && STATE.gm < 42.0) {
+    STATE.gm = Math.min(42.5, STATE.gm + rand(0.05, 0.2));
+    logEvent('B', `Rebate accrual + alternate-SKU swap restored margin to <b>${STATE.gm.toFixed(1)}%</b>`, 'B');
+  }
+
+  // Tier rebate progress
+  STATE.agentB.rebate += STATE.mrr / 30 * 0.6; // approx purchases per day
+  if (STATE.agentB.rebate > 22500 && !STATE.agentB._rebateFlagged) {
+    STATE.agentB._rebateFlagged = true;
+    logEvent('B', `Within 10% of next Essendant rebate tier · recommend catch-up purchasing this week`, 'B');
+  }
+
+  // Monthly scorecard
+  if (d.getDate() === 1 && STATE.day > 1) {
+    logEvent('B', `Monthly Supplier Scorecard published · Essendant fill 97.4% · SPR fill 95.1% · invoice accuracy 99.2%`, 'B');
+  }
+
+  // Feed uptime drift
+  STATE.agentB.uptime = Math.max(98.0, Math.min(99.9, STATE.agentB.uptime + rand(-0.05, 0.05)));
+
+  setLast('B', `GM ${STATE.gm.toFixed(1)}% · ${STATE.agentB.alerts} alerts MTD · ${STATE.agentB.uptime.toFixed(1)}% feed uptime.`);
+}
+
+// ---------- AGENT A ----------
+function agentATick(){
+  const d = simDate();
+  setStatus('A', 'monitoring');
+
+  // AR aging proxy: a slice of MRR sits in receivable each day; AR-finance partner clears most
+  STATE.agentA.ar = Math.max(0, STATE.mrr * 0.18 - STATE.day * 50);
+  STATE.agentA.ap = Math.max(0, STATE.mrr * 0.42 * 0.6);
+
+  // Day-31 dunning event
+  if (Math.random() < 0.03 && STATE.customers.length > 1) {
+    const c = pick(STATE.customers);
+    logEvent('A', `AR Day-31: drafted polite reminder · ${c.name} · ${fmt$(c.mrr)} outstanding`, 'A');
+    queueApproval(`A · Day-31 dunning email`, `To: AP @ ${c.name}<br/>Subject: A friendly nudge on invoice #${4000 + STATE.day}<br/>Body: Hi — just wanted to flag invoice #${4000 + STATE.day} for ${fmt$(c.mrr)} is now 31 days out. If there's anything I can help unblock on your end, let me know. — Managing Member, REVVY LLC d/b/a ModuLogix`);
+  }
+
+  // Monday Brief on Mondays
+  if (d.getDay() === 1 && STATE.day > 0) {
+    publishMondayBrief();
+  }
+
+  // Month-end P&L
+  const tomorrow = new Date(d); tomorrow.setDate(d.getDate()+1);
+  if (tomorrow.getDate() === 1) {
+    logEvent('A', `Month-end P&L vs pro-forma drafted · MRR ${fmt$(STATE.mrr)} · GM ${STATE.gm.toFixed(1)}% · variance flagged for CPA`, 'A');
+  }
+
+  setLast('A', `AR ${fmt$(STATE.agentA.ar)} · AP ${fmt$(STATE.agentA.ap)} · runway ${runwayMonths()}.`);
+}
+
+function publishMondayBrief(){
+  const cur = simDate();
+  const wk = Math.ceil(STATE.day / 7);
+  const brief = `
+<b>Monday Brief · Week ${wk} · ${cur.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</b><br/>
+Cash on hand: <b>${fmt$(STATE.cash)}</b><br/>
+MRR: <b>${fmt$(STATE.mrr)}</b> · GM: <b>${STATE.gm.toFixed(1)}%</b><br/>
+DSCR fwd-12mo: <b>${dscrText()}</b><br/>
+AR 30+: ${fmt$(STATE.agentA.ar)} · AP 7d: ${fmt$(STATE.agentA.ap)}<br/>
+Top customer: ${(STATE.agentA.concentration*100).toFixed(1)}% TTM<br/>
+Pipeline: ${STATE.pipeline.p1}/${STATE.pipeline.p2}/${STATE.pipeline.p3}/${STATE.pipeline.p4} → ${STATE.pipeline.p5} won<br/>
+Live customers: <b>${STATE.customers.length}</b> · routes/day: ~${Math.max(1, Math.ceil(STATE.customers.length/8))}<br/>
+Next reg deadline: ${nextRegEvent()}<br/>
+Action queue: ${STATE.approvals.length} item(s) awaiting principal.
+  `.trim();
+  STATE.brief = brief;
+  document.getElementById('briefBox').innerHTML = brief;
+  logEvent('A', `Monday Brief published (Week ${wk})`, 'A');
+}
+
+function dscrText(){
+  const annualGM = STATE.mrr * 12 * (STATE.gm/100);
+  const noi = annualGM - 14000*12;
+  if (STATE.mrr === 0) return '—';
+  return (noi/24790).toFixed(2) + '×';
+}
+
+function nextRegEvent(){
+  const cur = simDate();
+  const items = [
+    { d: new Date(2026, 3, 1), label: "NH Annual Report" },
+    { d: new Date(2026, 5,15), label: "BPT/BET Q2 estimate" },
+    { d: new Date(2026, 8,15), label: "BPT/BET Q3 estimate" },
+    { d: new Date(2026,10, 1), label: "Commercial Auto renewal" },
+    { d: new Date(2026,11,15), label: "BPT/BET Q4 estimate" },
+  ];
+  const future = items.filter(i => i.d >= cur).sort((a,b)=>a.d-b.d)[0];
+  if (!future) return 'none in window';
+  const days = Math.floor((future.d - cur)/86400000);
+  return `${future.label} · T-${days}d`;
+}
+
+function setStatus(letter, s){ document.getElementById('a'+letter+'-st').textContent = s; }
+function setLast(letter, s){ document.getElementById('a'+letter+'-last').textContent = s; }
+
+// ============================================================
+// CONTROLS + INIT
+// ============================================================
+
+document.querySelectorAll('.speed button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.speed button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    const s = Number(b.dataset.speed);
+    if (s === 0) {
+      STATE.running = false;
+      document.getElementById('footerStatus').textContent = 'paused';
+    } else {
+      STATE.running = true;
+      STATE.speed = s;
+      document.getElementById('footerStatus').textContent = `running ${s}×`;
+    }
+  });
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (!confirm('Reset simulation to Day 1?')) return;
+  location.reload();
+});
+
+document.getElementById('modalClose').addEventListener('click', () => {
+  document.getElementById('modalBg').classList.remove('open');
+});
+document.getElementById('modalBg').addEventListener('click', (e) => {
+  if (e.target.id === 'modalBg') document.getElementById('modalBg').classList.remove('open');
+});
+
+// Click an agent to open detail
+document.querySelectorAll('.agent').forEach(el => {
+  el.addEventListener('click', () => {
+    const a = el.dataset.agent;
+    showAgentModal(a);
+  });
+});
+
+function showAgentModal(letter){
+  const titles = {
+    A: 'Agent A · Back Office Operator',
+    B: 'Agent B · Sourcing & Supplier Operator',
+    C: 'Agent C · Prospecting & Outbound Operator',
+    D: 'Agent D · Shopify B2B Operations Operator',
+  };
+  const bodies = {
+    A: `<p>Owns the financial admin, AR/AP discipline, regulatory calendar, and SBA covenant monitoring.</p>
+        <pre>WEEKLY:
+- Monday Brief (cash, AR/AP, DSCR, concentration, deadlines)
+- AR dunning sequence: D31 → D38 → D45 → D50
+- AP within 5d watchlist
+MONTHLY:
+- P&L vs pro-forma, 13-week cash forecast
+- SBA debt service confirmed
+REGULATORY:
+- NH BPT/BET, NH Annual Report (Apr 1)
+- Insurance renewals (T-60d)
+- MA nexus monitoring</pre>
+        <p>Live state: AR ${fmt$(STATE.agentA.ar)} · AP ${fmt$(STATE.agentA.ap)} · concentration ${(STATE.agentA.concentration*100).toFixed(1)}%.</p>`,
+    B: `<p>Manages master-distributor relationships, watches landed cost, defends the 42% blended GM.</p>
+        <pre>WEEKLY:
+- Top-50 SKU cost-creep scan (Essendant + SPR)
+- Recompute blended GM vs sell prices
+- Verify middleware sync cycles
+MONTHLY:
+- Supplier scorecards
+- Tier rebate progress
+- SKU audit for weight-to-volume moat violations
+HARD RULES:
+- No sole-sourced SKU class
+- No new SKU that violates moat
+- Escalate at GM < 41.5%</pre>
+        <p>Live state: GM ${STATE.gm.toFixed(1)}% · feed uptime ${STATE.agentB.uptime.toFixed(1)}% · ${STATE.agentB.alerts} cost alerts MTD.</p>`,
+    C: `<p>Builds outbound list, drafts cold and follow-up emails, runs cadence, keeps CRM honest. Phase 1 only: Manchester/Nashua mill multifamily.</p>
+        <pre>CADENCE: T+0 / T+4 / T+10 / T+18 / T+45
+TARGET: mill redevelopment multifamily ≥ 100 units inside 50mi
+RULES:
+- ≤ 50 first-touches/wk (domain reputation)
+- No pricing in cold messages
+- No fabricated case studies
+- Escalate at customer = 15%+ TTM</pre>
+        <p>Live state: ${STATE.agentC.leads} leads identified · ${STATE.agentC.touches} touches · ${STATE.agentC.replies} replies · ${STATE.agentC.meets} meetings.</p>`,
+    D: `<p>Configures Shopify Plus B2B storefront, tier pricing, locked Approved SKU lists per location, the QR re-order system, and the Route4Me handoff.</p>
+        <pre>INVARIANTS:
+- Public never sees prices (gated B2B)
+- Every customer mapped to a pricing tier
+- Every location has a locked Approved SKU list
+- Net-30 underwritten — we get paid day 1
+- New accounts on card/Net-15 for first 90d clean
+QR SYSTEM: 1 decal per closet → mobile-cart with standing order
+ROUTING: orders flow into Route4Me each evening</pre>
+        <p>Live state: ${STATE.customers.length} live customers · ${STATE.agentD.orders} orders MTD · middleware ${STATE.agentD.mw}.</p>`,
+  };
+  document.getElementById('modalTitle').textContent = titles[letter];
+  document.getElementById('modalBody').innerHTML = bodies[letter];
+  document.getElementById('modalBg').classList.add('open');
+}
+
+// ----- Boot -----
+function init(){
+  // Seed events
+  logEvent('SYS', `Sim engine online · agents A/B/C/D registered · 4 pillars locked.`, 'SYS');
+  logEvent('A',   `Opening balance: <b>$200,000</b> ($50K equity + $150K SBA 7(a) @ 11% / 10yr)`, 'A');
+  logEvent('A',   `Annual debt service set: <b>$24,790</b> · monthly $${Math.round(STATE.monthlyDebt).toLocaleString()}`, 'A');
+  logEvent('D',   `Shopify Plus B2B storefront published · public gated · 1,200 virtual-inventory SKUs from Essendant + SPR`, 'D');
+  logEvent('B',   `Master distributor handshake: Essendant primary · S.P. Richards secondary · all classes dual-sourced`, 'B');
+  logEvent('C',   `Beachhead set: mill redevelopment multifamily in Manchester + Nashua · Phase 1 (Months 1–6)`, 'C');
+  logEvent('SYS', `Approval gate ON · agent writes require principal one-tap for first 30 days`, 'SYS');
+
+  renderKpis();
+  renderMap();
+  renderCalendar();
+  renderApprovals();
+
+  setInterval(tick, STATE.tickMs);
+}
+
+init();
+</script>
+</body>
+</html>
